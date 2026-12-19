@@ -223,7 +223,10 @@
   function kunciSbgAnak(p) {
     return (p.ayah_id || p.ibu_id) ? 'k-' + (p.ayah_id || 0) + '-' + (p.ibu_id || 0) : 'o-' + p.id;
   }
+  const ID_AWAL = 3; // keluarga yang tampil pertama kali: Aba Sandi Asmoro
   function awal() {
+    const mulai = byId(ID_AWAL);
+    if (mulai) return kunciSbgOrtu(mulai);
     const r = orang.find((p) => !p.ayah_id && !p.ibu_id);
     return r ? kunciSbgOrtu(r) : null;
   }
