@@ -1,0 +1,650 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Silsilah Keluarga Santoso</title>
+<meta name="claude:search" content="Aplikasi silsilah keluarga sederhana per halaman: ayah, ibu, dan anak-anak. Klik kartu untuk membuka halaman keluarga orang itu, baik sebagai ayah atau ibu maupun sebagai anak. Bisa menambah anak dan pasangan. Data awal keluarga Santoso dan Salimah, tampilan kartu hijau krem." />
+<style>
+  :root {
+    --bg: #f4f1ea; --card: #fffdf9; --ink: #1f2421; --muted: #616763; --line: #dcd5c7;
+    --accent: #2c5e4f; --ayah: #2f4f7f; --ibu: #7c3f58; --btn: #fff;
+    color-scheme: light; box-sizing: border-box;
+    padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #151d1a; --card: #1f2924; --ink: #e8ebe7; --muted: #a3aba6; --line: #37443e;
+      --accent: #4a9a82; --ayah: #8fb0e3; --ibu: #e5a1bd; --btn: #2a3630; color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #151d1a; --card: #1f2924; --ink: #e8ebe7; --muted: #a3aba6; --line: #37443e;
+    --accent: #4a9a82; --ayah: #8fb0e3; --ibu: #e5a1bd; --btn: #2a3630; color-scheme: dark;
+  }
+  html { scroll-padding-top: env(safe-area-inset-top, 0px); }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--ink); line-height: 1.45; }
+  header { background: #1f3b33; color: #fff; padding: 16px 20px; }
+  header h1 { margin: 0 0 2px; font-size: 1.3rem; overflow-wrap: anywhere; }
+  header p { margin: 0; font-size: 0.88rem; opacity: 0.88; }
+  main { max-width: 760px; margin: 0 auto; padding: 16px 16px 48px; }
+  .bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+  button {
+    border: 1px solid var(--line); background: var(--btn); color: var(--ink);
+    padding: 7px 12px; border-radius: 8px; cursor: pointer; font: inherit; font-size: 0.88rem;
+  }
+  button:disabled { opacity: 0.45; cursor: default; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.small { padding: 4px 9px; font-size: 0.8rem; margin-top: 6px; }
+  .label { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; margin: 0 0 6px; color: var(--muted); }
+  .parents { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .kids { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
+  .parents > *, .kids > * { min-width: 0; }
+  .card {
+    display: block; width: 100%; text-align: left; background: var(--card);
+    border: 1px solid var(--line); border-left: 4px solid var(--accent);
+    border-radius: 10px; padding: 12px; font-size: 1rem;
+  }
+  .card.ayah { border-left-color: var(--ayah); }
+  .card.ibu { border-left-color: var(--ibu); }
+  .card.static { cursor: default; }
+  .card.empty { border-style: dashed; background: transparent; color: var(--muted); }
+  .name { font-weight: 700; margin: 0 0 3px; overflow-wrap: anywhere; }
+  .hint { font-size: 0.78rem; color: var(--muted); }
+  .link { height: 22px; width: 2px; background: var(--line); margin: 0 auto; }
+  .geser { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+  .geser .small { margin-top: 0; flex: 1; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip.aktif { background: var(--accent); border-color: var(--accent); color: #fff; opacity: 1; }
+  body:not(.edit) .edit-only { display: none !important; }
+  .hapus { color: #d9534f; }
+  dialog { border: 1px solid var(--line); border-radius: 12px; padding: 18px; width: min(380px, 92vw); background: var(--card); color: var(--ink); }
+  dialog label { display: block; font-size: 0.82rem; margin: 10px 0 3px; font-weight: 600; }
+  dialog input, dialog select, dialog textarea { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 7px; font: inherit; background: var(--bg); color: var(--ink); }
+  .row { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="judul">Silsilah Keluarga</h1>
+  <p>Klik kartu mana pun untuk membuka halaman keluarganya.</p>
+</header>
+<main>
+  <div class="bar">
+    <button id="btnKembali">‹ Kembali</button>
+    <button id="btnAwal">Keluarga awal</button>
+    <button id="btnReset" class="edit-only">Reset data</button>
+    <button id="btnData" class="edit-only">Ekspor / Impor data</button>
+    <button id="btnEdit">🔒 Buka mode edit</button>
+  </div>
+  <div id="isi"></div>
+</main>
+
+<dialog id="dlg">
+  <form id="frm">
+    <h3 id="dJudul" style="margin-top:0"></h3>
+    <label for="fNama">Nama lengkap</label>
+    <input id="fNama" required maxlength="80" />
+    <div id="jkWrap">
+      <label for="fJk">Jenis kelamin</label>
+      <select id="fJk"><option value="L">Laki-laki</option><option value="P">Perempuan</option></select>
+    </div>
+    <div class="row">
+      <button type="button" id="batal">Batal</button>
+      <button type="submit" class="primary">Simpan</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlgData" style="width:min(640px,94vw)">
+  <h3 style="margin-top:0">Ekspor / Impor data</h3>
+  <p class="hint">Ekspor: salin seluruh isi kotak lalu simpan di tempat aman. Impor: tempel data ke kotak ini lalu tekan Impor; data yang sekarang akan diganti.</p>
+  <textarea id="taData" rows="12" spellcheck="false" style="font-family:monospace;font-size:0.78rem"></textarea>
+  <p id="dataPesan" class="hint"></p>
+  <div class="row">
+    <button type="button" id="salinData">Salin</button>
+    <button type="button" id="imporData">Impor (ganti semua data)</button>
+    <button type="button" id="tutupData" class="primary">Tutup</button>
+  </div>
+</dialog>
+
+<dialog id="dlgHapus">
+  <h3 style="margin-top:0">Hapus kartu?</h3>
+  <p id="hapusPesan" style="font-size:0.9rem"></p>
+  <div class="row">
+    <button type="button" id="batalHapus">Batal</button>
+    <button type="button" id="yaHapus" class="primary" style="background:#b03a2e;border-color:#b03a2e">Hapus</button>
+  </div>
+</dialog>
+
+<dialog id="dlgPin">
+  <form id="frmPin">
+    <h3 style="margin-top:0">Masukkan PIN</h3>
+    <label for="fPin">PIN mode edit</label>
+    <input id="fPin" type="password" inputmode="numeric" autocomplete="off" maxlength="6" />
+    <p id="pinSalah" class="hint" style="color:#c0392b;display:none">PIN salah, coba lagi.</p>
+    <div class="row">
+      <button type="button" id="batalPin">Batal</button>
+      <button type="submit" class="primary">Buka</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+  const SEED = [
+    {"id":1,"nama":"Santoso","jenis_kelamin":"L","ayah_id":29,"ibu_id":30,"pasangan_id":2,"pasangan":[{"id":2,"cerai":false}],"urutan":2},
+    {"id":2,"nama":"Salimah","jenis_kelamin":"P","ayah_id":16,"ibu_id":17,"pasangan_id":1,"urutan":2,"pasangan":[{"id":1,"cerai":false}]},
+    {"id":3,"nama":"Aba Sandi Asmoro","jenis_kelamin":"L","ayah_id":1,"ibu_id":2,"pasangan_id":6,"pasangan":[{"id":6,"cerai":false}]},
+    {"id":4,"nama":"Waya Robin Subari","jenis_kelamin":"L","ayah_id":1,"ibu_id":2,"pasangan_id":10,"pasangan":[{"id":10,"cerai":false}]},
+    {"id":5,"nama":"Astuti Damayanti","jenis_kelamin":"P","ayah_id":1,"ibu_id":2,"pasangan_id":13,"pasangan":[{"id":13,"cerai":false}]},
+    {"id":6,"nama":"IIS Karmila Sari","jenis_kelamin":"P","ayah_id":50,"ibu_id":51,"pasangan_id":3,"pasangan":[{"id":3,"cerai":false}],"urutan":2},
+    {"id":7,"nama":"Hani Nurbaiti","jenis_kelamin":"P","ayah_id":3,"ibu_id":6,"pasangan_id":null,"pasangan":[]},
+    {"id":8,"nama":"Fitri Luthfiah","jenis_kelamin":"P","ayah_id":3,"ibu_id":6,"pasangan_id":null,"pasangan":[]},
+    {"id":9,"nama":"Salim abdurrohim","jenis_kelamin":"L","ayah_id":3,"ibu_id":6,"pasangan_id":null,"pasangan":[]},
+    {"id":10,"nama":"Septiana Nurhasanah","jenis_kelamin":"P","ayah_id":null,"ibu_id":null,"pasangan_id":4,"pasangan":[{"id":4,"cerai":false}]},
+    {"id":11,"nama":"Hana","jenis_kelamin":"P","ayah_id":4,"ibu_id":10,"pasangan_id":null,"pasangan":[],"urutan":1},
+    {"id":13,"nama":"Hidayat","jenis_kelamin":"L","ayah_id":null,"ibu_id":null,"pasangan_id":5,"pasangan":[{"id":5,"cerai":false}]},
+    {"id":14,"nama":"Zhaffran","jenis_kelamin":"L","ayah_id":13,"ibu_id":5,"pasangan_id":null,"pasangan":[]},
+    {"id":15,"nama":"Rayyan","jenis_kelamin":"L","ayah_id":13,"ibu_id":5,"pasangan_id":null,"pasangan":[]},
+    {"id":16,"nama":"Ahmad Bakrun","jenis_kelamin":"L","ayah_id":null,"ibu_id":null,"pasangan_id":17,"pasangan":[{"id":17,"cerai":false}]},
+    {"id":17,"nama":"Siti Asriah","jenis_kelamin":"P","ayah_id":null,"ibu_id":null,"pasangan_id":16,"pasangan":[{"id":16,"cerai":false}]},
+    {"id":18,"nama":"Umayah","jenis_kelamin":"P","ayah_id":16,"ibu_id":17,"pasangan_id":23,"urutan":1,"pasangan":[{"id":26,"cerai":true},{"id":23,"cerai":false}]},
+    {"id":19,"nama":"Wasilah","jenis_kelamin":"P","ayah_id":16,"ibu_id":17,"pasangan_id":null,"urutan":3,"pasangan":[{"id":36,"cerai":false}]},
+    {"id":20,"nama":"Jamilah","jenis_kelamin":"P","ayah_id":16,"ibu_id":17,"pasangan_id":null,"urutan":4,"pasangan":[{"id":38,"cerai":false}]},
+    {"id":21,"nama":"Ahmad Jadin","jenis_kelamin":"L","ayah_id":16,"ibu_id":17,"pasangan_id":null,"urutan":5,"pasangan":[{"id":42,"cerai":false}]},
+    {"id":22,"nama":"Amin Saebani","jenis_kelamin":"L","ayah_id":16,"ibu_id":17,"pasangan_id":null,"urutan":6,"pasangan":[{"id":46,"cerai":false}]},
+    {"id":23,"nama":"Komari","jenis_kelamin":"L","ayah_id":null,"ibu_id":null,"pasangan_id":18,"pasangan":[{"id":18,"cerai":false}]},
+    {"id":24,"nama":"Solihin","jenis_kelamin":"L","ayah_id":23,"ibu_id":18,"pasangan_id":null,"urutan":1,"pasangan":[]},
+    {"id":25,"nama":"Saepudin","jenis_kelamin":"L","ayah_id":23,"ibu_id":18,"pasangan_id":null,"urutan":2,"pasangan":[]},
+    {"id":26,"nama":"Sanusi","jenis_kelamin":"L","ayah_id":null,"ibu_id":null,"pasangan":[{"id":18,"cerai":true}]},
+    {"id":27,"nama":"Muhammad Sidik / Sidik Suryono","jenis_kelamin":"L","ayah_id":26,"ibu_id":18,"pasangan_id":null,"urutan":1,"pasangan":[]},
+    {"id":28,"nama":"Miftahul Jannah","jenis_kelamin":"P","ayah_id":26,"ibu_id":18,"pasangan_id":null,"urutan":2,"pasangan":[]},
+    {"id":29,"nama":"R Proyotirto","jenis_kelamin":"L","ayah_id":null,"ibu_id":null,"pasangan_id":null,"pasangan":[{"id":30,"cerai":false}]},
+    {"id":30,"nama":"T Proyotirto","jenis_kelamin":"P","ayah_id":null,"ibu_id":null,"pasangan":[{"id":29,"cerai":false}]},
+    {"id":31,"nama":"Sutoyo","jenis_kelamin":"L","ayah_id":29,"ibu_id":30,"pasangan_id":null,"urutan":1,"pasangan":[{"id":32,"cerai":false}]},
+    {"id":32,"nama":"Ramini","jenis_kelamin":"P","ayah_id":null,"ibu_id":null,"pasangan":[{"id":31,"cerai":false}]},
+    {"id":33,"nama":"Suswati","jenis_kelamin":"P","ayah_id":31,"ibu_id":32,"pasangan_id":null,"urutan":1,"pasangan":[]},
+    {"id":34,"nama":"Sri","jenis_kelamin":"P","ayah_id":31,"ibu_id":32,"pasangan_id":null,"urutan":2,"pasangan":[]},
+    {"id":35,"nama":"Woto","jenis_kelamin":"L","ayah_id":31,"ibu_id":32,"pasangan_id":null,"urutan":3,"pasangan":[]},
+    {"id":36,"nama":"Nuryudi","jenis_kelamin":"L","ayah_id":null,"ibu_id":null,"pasangan":[{"id":19,"cerai":false}]},
+    {"id":37,"nama":"Wahid","jenis_kelamin":"L","ayah_id":36,"ibu_id":19,"pasangan_id":null,"urutan":1,"pasangan":[]},
+    {"id":38,"nama":"Jarwadi","jenis_kelamin":"L","ayah_id":null,"ibu_id":null,"pasangan":[{"id":20,"cerai":false}]},
+    {"id":39,"nama":"Eko","jenis_kelamin":"L","ayah_id":38,"ibu_id":20,"pasangan_id":null,"urutan":1,"pasangan":[]},
+    {"id":40,"nama":"wiji","jenis_kelamin":"P","ayah_id":38,"ibu_id":20,"pasangan_id":null,"urutan":2,"pasangan":[]},
+    {"id":41,"nama":"Dewi","jenis_kelamin":"P","ayah_id":38,"ibu_id":20,"pasangan_id":null,"urutan":3,"pasangan":[]},
+    {"id":42,"nama":"Rahayu","jenis_kelamin":"P","ayah_id":null,"ibu_id":null,"pasangan":[{"id":21,"cerai":false}]},
+    {"id":43,"nama":"Fedi","jenis_kelamin":"L","ayah_id":21,"ibu_id":42,"pasangan_id":null,"urutan":1,"pasangan":[]},
+    {"id":44,"nama":"Zaeinal","jenis_kelamin":"L","ayah_id":21,"ibu_id":42,"pasangan_id":null,"urutan":2,"pasangan":[]},
+    {"id":45,"nama":"Farhan","jenis_kelamin":"L","ayah_id":21,"ibu_id":42,"pasangan_id":null,"urutan":3,"pasangan":[]},
+    {"id":46,"nama":"Yuni","jenis_kelamin":"P","ayah_id":null,"ibu_id":null,"pasangan":[{"id":22,"cerai":false}]},
+    {"id":47,"nama":"Dani","jenis_kelamin":"P","ayah_id":22,"ibu_id":46,"pasangan_id":null,"urutan":1,"pasangan":[]},
+    {"id":48,"nama":"Burhan","jenis_kelamin":"L","ayah_id":22,"ibu_id":46,"pasangan_id":null,"urutan":2,"pasangan":[]},
+    {"id":49,"nama":"dikron","jenis_kelamin":"P","ayah_id":22,"ibu_id":46,"pasangan_id":null,"urutan":3,"pasangan":[]},
+    {"id":50,"nama":"Undang Rastaja","jenis_kelamin":"L","ayah_id":null,"ibu_id":null,"pasangan_id":null,"pasangan":[{"id":51,"cerai":false}]},
+    {"id":51,"nama":"Syarifah","jenis_kelamin":"P","ayah_id":null,"ibu_id":null,"pasangan":[{"id":50,"cerai":false}]},
+    {"id":52,"nama":"Edi Purnama","jenis_kelamin":"L","ayah_id":50,"ibu_id":51,"pasangan_id":null,"urutan":1,"pasangan":[]},
+    {"id":53,"nama":"Nurmala Sari","jenis_kelamin":"P","ayah_id":50,"ibu_id":51,"pasangan_id":null,"urutan":3,"pasangan":[{"id":54,"cerai":false}]},
+    {"id":54,"nama":"Panji Anom","jenis_kelamin":"L","ayah_id":null,"ibu_id":null,"pasangan":[{"id":53,"cerai":false}]},
+    {"id":55,"nama":"Rizki","jenis_kelamin":"L","ayah_id":54,"ibu_id":53,"pasangan_id":null,"urutan":1,"pasangan":[]},
+    {"id":56,"nama":"Annisa","jenis_kelamin":"P","ayah_id":54,"ibu_id":53,"pasangan_id":null,"urutan":2,"pasangan":[]},
+    {"id":57,"nama":"Hilmi","jenis_kelamin":"L","ayah_id":4,"ibu_id":10,"pasangan_id":null,"urutan":2,"pasangan":[]}
+  ];
+  const KEY = 'silsilah-sederhana-v1';
+
+  function muat() {
+    try {
+      const t = localStorage.getItem(KEY);
+      if (t) { const d = JSON.parse(t); if (Array.isArray(d) && d.length) return d; }
+    } catch (e) {}
+    return SEED.map((r) => ({ ...r }));
+  }
+  function simpan() { try { localStorage.setItem(KEY, JSON.stringify(orang)); } catch (e) {} }
+
+  let orang = muat();
+  let kini = null;          // { a, b } keluarga yang sedang tampil
+  let riwayat = [];         // tumpukan kunci halaman untuk tombol Kembali
+  let modeDlg = 'anak';
+  let targetId = 0;
+
+  const $ = (id) => document.getElementById(id);
+  const byId = (id) => orang.find((p) => p.id === id);
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const idBaru = () => Math.max(0, ...orang.map((p) => p.id)) + 1;
+  const kunci = (v) => (v.o ? 'o-' + v.o : 'k-' + v.a + '-' + v.b);
+
+  // Halaman tempat orang ini menjadi ayah/ibu
+  function kunciSbgOrtu(p) {
+    const l = p.pasangan || [];
+    const sid = l.length ? l[l.length - 1].id : 0; // pernikahan terakhir
+    return p.jenis_kelamin === 'L' ? 'k-' + p.id + '-' + sid : 'k-' + sid + '-' + p.id;
+  }
+  // Halaman tempat orang ini menjadi anak; jika orang tuanya belum tercatat, halaman 'o-' untuk menambahnya
+  function kunciSbgAnak(p) {
+    return (p.ayah_id || p.ibu_id) ? 'k-' + (p.ayah_id || 0) + '-' + (p.ibu_id || 0) : 'o-' + p.id;
+  }
+  function awal() {
+    const r = orang.find((p) => !p.ayah_id && !p.ibu_id);
+    return r ? kunciSbgOrtu(r) : null;
+  }
+  function baca(h) {
+    const o = /^#?o-(\d+)$/.exec(h || '');
+    if (o) return byId(Number(o[1])) ? { o: Number(o[1]) } : null;
+    const m = /^#?k-(\d+)-(\d+)$/.exec(h || '');
+    if (!m) return null;
+    const a = Number(m[1]), b = Number(m[2]);
+    if ((!a && !b) || (a && !byId(a)) || (b && !byId(b))) return null;
+    return { a, b };
+  }
+
+  function slot(p, peran, cls) {
+    if (!p) {
+      return '<div><p class="label">' + peran + '</p><div class="card empty static"><div class="name">Belum ada</div>' +
+        '<button class="small edit-only" data-act="pasangan">+ Tambah ' + peran + (peran === 'Ayah' ? ' (Suami)' : ' (Istri)') + '</button></div></div>';
+    }
+    const k = kunciSbgAnak(p);
+    const isi = '<div class="name">' + esc(p.nama) + '</div><div class="hint">' +
+      ((p.ayah_id || p.ibu_id) ? 'Lihat orang tuanya ›' : 'Orang tua belum tercatat · klik untuk menambah ›') + '</div>';
+    return '<div><p class="label">' + peran + '</p>' +
+      (k ? '<button class="card ' + cls + '" data-go="' + k + '">' + isi + '</button>'
+         : '<div class="card ' + cls + ' static">' + isi + '</div>') +
+      '<div class="geser edit-only"><button class="small" data-nama="' + p.id + '">✎ Ubah nama</button>' + hapusBtn(p.id) + '</div></div>';
+  }
+
+  // Daftar pasangan disimpan berurutan per orang: [{ id, cerai }]
+  function migrasi() {
+    orang.forEach((p) => {
+      if (!Array.isArray(p.pasangan)) p.pasangan = p.pasangan_id ? [{ id: p.pasangan_id, cerai: false }] : [];
+    });
+    orang.forEach((c) => {
+      const a = c.ayah_id ? byId(c.ayah_id) : null, b = c.ibu_id ? byId(c.ibu_id) : null;
+      if (!a || !b) return;
+      if (!a.pasangan.some((x) => x.id === b.id)) a.pasangan.push({ id: b.id, cerai: false });
+      if (!b.pasangan.some((x) => x.id === a.id)) b.pasangan.push({ id: a.id, cerai: false });
+    });
+  }
+  const relasi = (X, Y) => (X.pasangan || []).find((r) => r.id === Y.id) || { cerai: false };
+  function toggleCerai() {
+    const A = byId(kini.a), B = byId(kini.b);
+    if (!A || !B) return;
+    const ra = (A.pasangan || []).find((r) => r.id === B.id), rb = (B.pasangan || []).find((r) => r.id === A.id);
+    const n = !(ra && ra.cerai);
+    [ra, rb].forEach((r) => { if (r) r.cerai = n; });
+    simpan(); tampil(kini);
+  }
+  function pernikahan(A, B) {
+    let h = '';
+    if (A && B) {
+      const cerai = relasi(A, B).cerai;
+      h += '<p class="hint" style="text-align:center;margin:8px 0">Status: ' + (cerai ? 'bercerai' : 'menikah') +
+        ' <button class="small edit-only" data-cerai="1">' + (cerai ? 'Tandai bersama lagi' : 'Tandai bercerai') + '</button></p>';
+    }
+    [A, B].filter(Boolean).forEach((X) => {
+      const l = X.pasangan || [];
+      if (l.length < 2) return;
+      const lain = X === A ? B : A;
+      h += '<p class="label" style="margin-top:10px">Pernikahan ' + esc(X.nama) + '</p><div class="chips">';
+      l.forEach((r, i) => {
+        const S = byId(r.id);
+        if (!S) return;
+        const ke = (X.jenis_kelamin === 'L' ? 'Istri' : 'Suami') + ' ke-' + (i + 1) + ': ' + esc(S.nama) + (r.cerai ? ' (bercerai)' : '');
+        const k = X.jenis_kelamin === 'L' ? 'k-' + X.id + '-' + S.id : 'k-' + S.id + '-' + X.id;
+        const aktif = !!lain && S.id === lain.id;
+        h += '<button class="small chip' + (aktif ? ' aktif' : '') + '" data-go="' + k + '"' + (aktif ? ' disabled' : '') + '>' + ke + '</button>';
+      });
+      h += '</div>';
+    });
+    if (A && B) {
+      h += '<div class="bar edit-only" style="margin-top:10px">' + [A, B].map((X) =>
+        '<button class="small" data-act="lain" data-id="' + X.id + '">+ Tambah ' + (X.jenis_kelamin === 'L' ? 'Istri' : 'Suami') + ' untuk ' + esc(X.nama) + '</button>'
+      ).join('') + '</div>';
+    }
+    return h;
+  }
+
+  const nilai = (p) => (p.urutan == null ? p.id : p.urutan);
+  function urutAnak(v) {
+    return orang.filter((c) => (c.ayah_id || 0) === v.a && (c.ibu_id || 0) === v.b)
+      .sort((x, y) => nilai(x) - nilai(y) || x.id - y.id);
+  }
+  function normalisasi(list) { list.forEach((c, n) => { c.urutan = n + 1; }); }
+  function geser(id, arah) {
+    const l = urutAnak(kini);
+    const i = l.findIndex((c) => c.id === id), j = i + arah;
+    if (i < 0 || j < 0 || j >= l.length) return;
+    normalisasi(l);
+    const t = l[i].urutan; l[i].urutan = l[j].urutan; l[j].urutan = t;
+    simpan(); tampil(kini);
+  }
+
+  function slotKosong(peran, act) {
+    return '<div><p class="label">' + peran + '</p><div class="card empty static"><div class="name">Belum ada</div>' +
+      '<button class="small edit-only" data-act="' + act + '">+ Tambah ' + peran + '</button></div></div>';
+  }
+
+  function kartuAnak(c, i, n) {
+    const ps = (c.pasangan || []).map((x) => byId(x.id)).filter(Boolean).map((x) => x.nama);
+    const kartu = '<button class="card ' + (c.jenis_kelamin === 'L' ? 'ayah' : 'ibu') + '" data-go="' + kunciSbgOrtu(c) + '">' +
+      '<div class="name">' + esc(c.nama) + '</div>' +
+      '<div class="hint">Anak ke-' + (i + 1) + (ps.length ? ' · pasangan: ' + esc(ps.join(', ')) : '') + ' · Lihat keluarganya ›</div></button>';
+    const ubah = '<button class="small" data-nama="' + c.id + '">✎ Ubah nama</button>' + hapusBtn(c.id);
+    if (!n || n < 2) return '<div>' + kartu + '<div class="geser edit-only">' + ubah + '</div></div>';
+    return '<div>' + kartu + '<div class="geser edit-only">' + ubah +
+      '<button class="small" data-geser="-1" data-id="' + c.id + '"' + (i === 0 ? ' disabled' : '') + '>↑ Naikkan</button>' +
+      '<button class="small" data-geser="1" data-id="' + c.id + '"' + (i === n - 1 ? ' disabled' : '') + '>↓ Turunkan</button>' +
+      '</div></div>';
+  }
+
+  function tampil(v) {
+    if (!v) v = baca(awal());
+    if (!v) { $('isi').innerHTML = '<p class="hint">Belum ada data.</p>'; return; }
+    kini = v;
+    if (v.o) {
+      const P = byId(v.o);
+      $('judul').textContent = 'Orang tua dari ' + P.nama;
+      document.title = 'Orang tua dari ' + P.nama;
+      $('isi').innerHTML = '<div class="parents">' + slotKosong('Ayah', 'ortu-ayah') + slotKosong('Ibu', 'ortu-ibu') + '</div><div class="link"></div>' +
+        '<p class="label">Anak (1)</p><div class="kids">' + kartuAnak(P, 0) + '</div>';
+      $('btnKembali').disabled = !riwayat.length;
+      return;
+    }
+    const A = v.a ? byId(v.a) : null, B = v.b ? byId(v.b) : null;
+    const anak = urutAnak(v);
+    const nm = [A, B].filter(Boolean).map((p) => p.nama).join(' & ');
+    $('judul').textContent = 'Keluarga ' + nm;
+    document.title = 'Keluarga ' + nm;
+
+    let h = '<div class="parents">' + slot(A, 'Ayah', 'ayah') + slot(B, 'Ibu', 'ibu') + '</div>' + pernikahan(A, B) + '<div class="link"></div>';
+    h += '<p class="label">Anak-anak (' + anak.length + ')</p>';
+    h += anak.length
+      ? '<div class="kids">' + anak.map((c, i) => kartuAnak(c, i, anak.length)).join('') + '</div>'
+      : '<p class="hint">Belum ada anak tercatat.</p>';
+    h += '<div class="bar edit-only" style="margin-top:16px"><button class="primary" data-act="anak">+ Tambah Anak</button></div>';
+    $('isi').innerHTML = h;
+    $('btnKembali').disabled = !riwayat.length;
+  }
+
+  function go(k) {
+    if (kini) riwayat.push(kunci(kini));
+    try { location.hash = k; } catch (e) {}
+    tampil(baca(k));
+    window.scrollTo(0, 0);
+  }
+
+  function buka(mode, id) {
+    modeDlg = mode;
+    targetId = id || 0;
+    $('fNama').value = mode === 'nama' ? byId(id).nama : '';
+    $('jkWrap').style.display = mode === 'anak' ? '' : 'none';
+    $('dJudul').textContent = mode === 'nama' ? 'Ubah nama' : mode === 'lain' ? (byId(id).jenis_kelamin === 'L' ? 'Tambah Istri untuk ' : 'Tambah Suami untuk ') + byId(id).nama : mode === 'anak' ? 'Tambah Anak' : mode === 'ortu-ayah' ? 'Tambah Ayah' : mode === 'ortu-ibu' ? 'Tambah Ibu' : (kini.a ? 'Tambah Ibu' : 'Tambah Ayah');
+    $('dlg').showModal();
+    $('fNama').focus();
+  }
+
+  $('isi').onclick = (e) => {
+    const t = e.target.closest('[data-go],[data-act],[data-geser],[data-cerai],[data-nama],[data-hapus]');
+    if (!t || t.disabled) return;
+    if (!t.dataset.go && !edit) return;
+    if (t.dataset.go) go(t.dataset.go);
+    else if (t.dataset.geser) geser(Number(t.dataset.id), Number(t.dataset.geser));
+    else if (t.dataset.cerai) toggleCerai();
+    else if (t.dataset.nama) buka('nama', Number(t.dataset.nama));
+    else if (t.dataset.hapus) mintaHapus(Number(t.dataset.hapus));
+    else buka(t.dataset.act, Number(t.dataset.id || 0));
+  };
+
+  $('batal').onclick = () => $('dlg').close();
+
+  $('frm').onsubmit = (e) => {
+    e.preventDefault();
+    const nama = $('fNama').value.trim();
+    if (!nama) return;
+    if (modeDlg === 'nama') {
+      const p = byId(targetId);
+      if (p) p.nama = nama;
+      simpan(); $('dlg').close(); tampil(kini);
+      return;
+    }
+    if (kini.o && modeDlg.startsWith('ortu-')) {
+      const anakIni = byId(kini.o);
+      const id = idBaru();
+      const ayah = modeDlg === 'ortu-ayah';
+      orang.push({ id, nama, jenis_kelamin: ayah ? 'L' : 'P', ayah_id: null, ibu_id: null, pasangan_id: null });
+      if (ayah) anakIni.ayah_id = id; else anakIni.ibu_id = id;
+      simpan(); $('dlg').close(); go(kunciSbgAnak(anakIni));
+      return;
+    }
+    if (modeDlg === 'lain') {
+      const ref = byId(targetId);
+      const id = idBaru();
+      orang.push({ id, nama, jenis_kelamin: ref.jenis_kelamin === 'L' ? 'P' : 'L', ayah_id: null, ibu_id: null, pasangan: [{ id: ref.id, cerai: false }] });
+      ref.pasangan = ref.pasangan || [];
+      ref.pasangan.push({ id, cerai: false });
+      simpan(); $('dlg').close();
+      go(ref.jenis_kelamin === 'L' ? 'k-' + ref.id + '-' + id : 'k-' + id + '-' + ref.id);
+      return;
+    }
+    const { a, b } = kini;
+    if (modeDlg === 'anak') {
+      const sdh = urutAnak(kini);
+      normalisasi(sdh);
+      orang.push({ id: idBaru(), nama, jenis_kelamin: $('fJk').value, ayah_id: a || null, ibu_id: b || null, pasangan_id: null, urutan: sdh.length + 1 });
+      simpan(); $('dlg').close(); tampil(kini);
+      return;
+    }
+    const adaAyah = !!a;
+    const id = idBaru();
+    orang.push({ id, nama, jenis_kelamin: adaAyah ? 'P' : 'L', ayah_id: null, ibu_id: null, pasangan: [{ id: adaAyah ? a : b, cerai: false }] });
+    const refP = byId(adaAyah ? a : b);
+    refP.pasangan = refP.pasangan || [];
+    refP.pasangan.push({ id, cerai: false });
+    const na = adaAyah ? a : id, nb = adaAyah ? id : b;
+    // anak yang tadinya hanya punya satu orang tua ikut dipindah ke pasangan baru
+    orang.forEach((c) => { if ((c.ayah_id || 0) === a && (c.ibu_id || 0) === b) { c.ayah_id = na; c.ibu_id = nb; } });
+    simpan(); $('dlg').close(); go('k-' + na + '-' + nb);
+  };
+
+  $('btnKembali').onclick = () => {
+    const k = riwayat.pop();
+    if (!k) return;
+    try { location.hash = k; } catch (e) {}
+    tampil(baca(k));
+  };
+  $('btnAwal').onclick = () => { const k = awal(); if (k) go(k); };
+
+  // ===== Mode edit: tombol edit tersembunyi, menampilkannya butuh PIN =====
+  const PIN_HASH = '42b17a02030991b9a8e007a92f6a60d44332f7dde7c8bfdf98003aae20d19bfc';
+  // ===== Hapus kartu =====
+  const hapusBtn = (id) => '<button class="small hapus" data-hapus="' + id + '">🗑 Hapus</button>';
+
+  // Apakah semua orang yang tersisa masih saling terhubung (orang tua, anak, pasangan) jika kartu ini dihapus?
+  function terhubungSetelahHapus(id) {
+    const sisa = orang.filter((p) => p.id !== id);
+    if (sisa.length < 2) return sisa.length === 1;
+    const adj = new Map(sisa.map((p) => [p.id, new Set()]));
+    const sambung = (x, y) => {
+      if (x && y && adj.has(x) && adj.has(y)) { adj.get(x).add(y); adj.get(y).add(x); }
+    };
+    sisa.forEach((p) => {
+      sambung(p.id, p.ayah_id);
+      sambung(p.id, p.ibu_id);
+      sambung(p.ayah_id, p.ibu_id);
+      (p.pasangan || []).forEach((r) => sambung(p.id, r.id));
+      if (p.pasangan_id) sambung(p.id, p.pasangan_id);
+    });
+    const lihat = new Set([sisa[0].id]);
+    const antre = [sisa[0].id];
+    while (antre.length) {
+      adj.get(antre.pop()).forEach((y) => { if (!lihat.has(y)) { lihat.add(y); antre.push(y); } });
+    }
+    return lihat.size === sisa.length;
+  }
+
+  let hapusId = 0;
+  function mintaHapus(id) {
+    const p = byId(id);
+    if (!p) return;
+    hapusId = id;
+    const boleh = terhubungSetelahHapus(id);
+    const anak = orang.filter((c) => c.ayah_id === id || c.ibu_id === id).length;
+    $('hapusPesan').textContent = boleh
+      ? 'Kartu "' + p.nama + '" akan dihapus.' +
+        (anak ? ' Hubungannya sebagai orang tua dari ' + anak + ' anak akan dilepas, anak-anak itu tetap ada bersama orang tua lainnya.' : '') +
+        ' Hubungan pasangan juga ikut dihapus. Tindakan ini tidak bisa dibatalkan.'
+      : 'Kartu "' + p.nama + '" belum bisa dihapus karena akan memutus hubungan keluarga lain (misalnya anak atau pasangan yang hanya terhubung lewat kartu ini). Hapus atau perbaiki kartu yang bergantung padanya terlebih dahulu.';
+    $('yaHapus').style.display = boleh ? '' : 'none';
+    $('batalHapus').textContent = boleh ? 'Batal' : 'Tutup';
+    $('dlgHapus').showModal();
+  }
+  function hapus(id) {
+    if (!byId(id) || !terhubungSetelahHapus(id)) return;
+    orang.forEach((c) => {
+      if (c.ayah_id === id) c.ayah_id = null;
+      if (c.ibu_id === id) c.ibu_id = null;
+      if (c.pasangan_id === id) c.pasangan_id = null;
+      if (Array.isArray(c.pasangan)) c.pasangan = c.pasangan.filter((r) => r.id !== id);
+    });
+    orang = orang.filter((c) => c.id !== id);
+    simpan();
+    riwayat = riwayat.filter((k) => baca(k));
+    let v = null;
+    if (kini && kini.o) {
+      v = byId(kini.o) ? kini : null;
+    } else if (kini) {
+      const a = byId(kini.a) ? kini.a : 0, b = byId(kini.b) ? kini.b : 0;
+      v = (a || b) ? { a, b } : null;
+    }
+    if (v) { try { location.hash = kunci(v); } catch (e) {} tampil(v); }
+    else { kini = null; riwayat = []; tampil(null); }
+  }
+  $('batalHapus').onclick = () => $('dlgHapus').close();
+  $('yaHapus').onclick = () => { $('dlgHapus').close(); if (edit) hapus(hapusId); };
+
+  // ===== Ekspor / Impor data =====
+  function pesan(t, galat) {
+    const e = $('dataPesan');
+    e.textContent = t;
+    e.style.color = galat ? '#d9534f' : '';
+  }
+  function bersihkan(d) {
+    if (!Array.isArray(d) || !d.length) throw new Error('data harus berupa daftar orang dan tidak boleh kosong.');
+    const ids = new Set();
+    const out = d.map((p, i) => {
+      const baris = 'Baris ' + (i + 1) + ': ';
+      if (!p || typeof p !== 'object') throw new Error(baris + 'bukan data orang.');
+      const id = Number(p.id);
+      if (!Number.isInteger(id) || id < 1 || ids.has(id)) throw new Error(baris + 'id tidak valid atau ganda.');
+      ids.add(id);
+      const nama = String(p.nama || '').trim();
+      if (!nama) throw new Error(baris + 'nama kosong.');
+      if (p.jenis_kelamin !== 'L' && p.jenis_kelamin !== 'P') throw new Error(baris + 'jenis_kelamin harus L atau P.');
+      const o = {
+        id, nama, jenis_kelamin: p.jenis_kelamin,
+        ayah_id: p.ayah_id ? Number(p.ayah_id) : null,
+        ibu_id: p.ibu_id ? Number(p.ibu_id) : null,
+        pasangan: Array.isArray(p.pasangan)
+          ? p.pasangan.map((r) => ({ id: Number(r && r.id), cerai: !!(r && r.cerai) }))
+          : (p.pasangan_id ? [{ id: Number(p.pasangan_id), cerai: false }] : [])
+      };
+      if (p.urutan != null && Number.isFinite(Number(p.urutan))) o.urutan = Number(p.urutan);
+      return o;
+    });
+    out.forEach((p) => {
+      [p.ayah_id, p.ibu_id].forEach((r) => {
+        if (r && !ids.has(r)) throw new Error('"' + p.nama + '": orang tua dengan id ' + r + ' tidak ditemukan.');
+      });
+      p.pasangan.forEach((r) => {
+        if (!ids.has(r.id)) throw new Error('"' + p.nama + '": pasangan dengan id ' + r.id + ' tidak ditemukan.');
+      });
+    });
+    return out;
+  }
+  $('btnData').onclick = () => {
+    if (!edit) return;
+    $('taData').value = '[\n' + orang.map((p) => '  ' + JSON.stringify(p)).join(',\n') + '\n]';
+    pesan('Berisi ' + orang.length + ' orang.');
+    $('dlgData').showModal();
+  };
+  $('tutupData').onclick = () => $('dlgData').close();
+  $('salinData').onclick = async () => {
+    const ta = $('taData');
+    try { await navigator.clipboard.writeText(ta.value); pesan('Tersalin.'); return; } catch (e) {}
+    ta.select();
+    try { document.execCommand('copy'); pesan('Tersalin.'); }
+    catch (e) { pesan('Salin manual: klik di kotak, tekan Ctrl+A lalu Ctrl+C.', true); }
+  };
+  let timerImpor = null;
+  $('imporData').onclick = () => {
+    if (!edit) return;
+    let data;
+    try { data = bersihkan(JSON.parse($('taData').value)); }
+    catch (e) { pesan('Gagal impor: ' + e.message, true); return; }
+    if (!timerImpor) {
+      $('imporData').textContent = 'Yakin? Klik lagi';
+      pesan('Data sekarang (' + orang.length + ' orang) akan diganti dengan ' + data.length + ' orang. Klik sekali lagi untuk melanjutkan.');
+      timerImpor = setTimeout(() => { timerImpor = null; $('imporData').textContent = 'Impor (ganti semua data)'; }, 4000);
+      return;
+    }
+    clearTimeout(timerImpor); timerImpor = null;
+    $('imporData').textContent = 'Impor (ganti semua data)';
+    orang = data; migrasi(); simpan();
+    riwayat = []; kini = null;
+    $('dlgData').close();
+    const k = awal();
+    try { location.hash = k || ''; } catch (e) {}
+    tampil(baca(k));
+  };
+
+  let edit = false;
+  async function sha(t) {
+    const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t));
+    return Array.from(new Uint8Array(b)).map((x) => x.toString(16).padStart(2, '0')).join('');
+  }
+  function setEdit(on) {
+    edit = on;
+    document.body.classList.toggle('edit', on);
+    $('btnEdit').textContent = on ? '🔓 Sembunyikan tombol edit' : '🔒 Buka mode edit';
+  }
+  $('btnEdit').onclick = () => {
+    if (edit) { setEdit(false); return; }
+    $('fPin').value = '';
+    $('pinSalah').style.display = 'none';
+    $('dlgPin').showModal();
+    $('fPin').focus();
+  };
+  $('batalPin').onclick = () => $('dlgPin').close();
+  $('frmPin').onsubmit = async (e) => {
+    e.preventDefault();
+    let ok = false;
+    try { ok = (await sha($('fPin').value.trim())) === PIN_HASH; } catch (err) {}
+    if (ok) { $('dlgPin').close(); setEdit(true); }
+    else { $('pinSalah').style.display = 'block'; $('fPin').value = ''; $('fPin').focus(); }
+  };
+
+  let timer = null;
+  $('btnReset').onclick = () => {
+    if (!edit) return;
+    if (!timer) {
+      $('btnReset').textContent = 'Yakin? Klik lagi';
+      timer = setTimeout(() => { timer = null; $('btnReset').textContent = 'Reset data'; }, 3000);
+      return;
+    }
+    clearTimeout(timer); timer = null;
+    $('btnReset').textContent = 'Reset data';
+    orang = SEED.map((r) => ({ ...r }));
+    migrasi();
+    simpan(); riwayat = []; kini = null;
+    go(awal());
+    riwayat = []; $('btnKembali').disabled = true;
+  };
+
+  window.addEventListener('hashchange', () => {
+    const v = baca(location.hash);
+    if (v && (!kini || kunci(v) !== kunci(kini))) tampil(v);
+  });
+
+  migrasi();
+  tampil(baca(location.hash));
+</script>
+</body>
+</html>
